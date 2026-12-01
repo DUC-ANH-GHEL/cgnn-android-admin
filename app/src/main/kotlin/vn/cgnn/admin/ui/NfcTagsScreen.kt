@@ -953,8 +953,8 @@ private fun NfcTagsMainScreen(
     transferTag?.let { tag ->
         SingleInputActionSheet(
             title = "Chuyển sang tài khoản khác",
-            description = "Dùng khi số điện thoại trên đơn bị gõ sai. Bác nhập số điện thoại của tài khoản nhận ${tag.codeLabel}.",
-            warningBox = "Sau khi chuyển, mã và đường dẫn cũ không dùng được. Bác cần chép mã, đường dẫn mới rồi ghi lại thẻ.",
+            description = "Dùng khi số điện thoại trên đơn bị gõ sai. Bác nhập số điện thoại của tài khoản nhận ${tag.codeLabel}. Đường dẫn QR và mã kích hoạt đã giao cho khách được giữ nguyên.",
+            warningBox = null,
             fieldLabel = "Số điện thoại nhận thẻ",
             placeholder = "Ví dụ: 0912 345 678",
             submitLabel = "Chuyển",

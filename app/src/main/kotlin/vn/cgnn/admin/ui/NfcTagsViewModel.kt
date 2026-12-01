@@ -622,7 +622,7 @@ class NfcTagsViewModel(application: Application) : AndroidViewModel(application)
     fun transferTag(tag: AdminNfcTag, phone: String, onDone: () -> Unit) {
         if (phone.trim().isEmpty()) return
         runAction(
-            successMessage = "Đã chuyển thẻ; mã và đường dẫn cũ đã bị thu hồi. Hãy chép mã, đường dẫn mới rồi ghi lại thẻ.",
+            successMessage = "Đã chuyển thẻ sang tài khoản mới. Đường dẫn QR và mã kích hoạt của khách vẫn giữ nguyên.",
             onSuccess = onDone,
         ) {
             api.transferNfcTag(tag.id, phone)
