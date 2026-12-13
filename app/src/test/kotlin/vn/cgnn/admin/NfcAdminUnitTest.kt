@@ -69,6 +69,8 @@ class NfcAdminUnitTest {
         assertTrue(html.contains("THẺ CGNN"))
         assertTrue(html.contains("Bác Hai"))
         assertTrue(html.contains("1234ABCD"))
+        assertTrue(html.contains("Nông nhàn - đo đất"))
+        assertTrue(html.contains("0985 554 850"))
         assertTrue(html.contains("<svg"))
     }
 

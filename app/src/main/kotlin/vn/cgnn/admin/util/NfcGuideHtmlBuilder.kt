@@ -7,8 +7,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import vn.cgnn.admin.data.model.NfcGuideCardData
@@ -22,25 +20,39 @@ object NfcGuideHtmlBuilder {
         .replace("\"", "&quot;")
         .replace("'", "&#39;")
 
+    private fun formatQrCaption(text: String): String =
+        escapeHtml(text).replace(Regex("\\b(Camera|Zalo)\\b"), "<b>$1</b>")
+
+    private fun formatPlatformLabel(text: String): String {
+        val safe = escapeHtml(text)
+        val parenIndex = safe.indexOf('(')
+        if (parenIndex <= 0) return "<b>$safe</b>"
+        return "<b>${safe.substring(0, parenIndex).trimEnd()}</b> ${safe.substring(parenIndex)}"
+    }
+
     fun diffContent(content: NfcGuideContent): JsonObject {
         val def = NfcGuideContent.DEFAULT
         return buildJsonObject {
             if (content.title.trim().ifEmpty { def.title } != def.title) put("title", content.title.trim())
             if (content.subtitle.trim().ifEmpty { def.subtitle } != def.subtitle) put("subtitle", content.subtitle.trim())
             if (content.forLabel.trim().ifEmpty { def.forLabel } != def.forLabel) put("for_label", content.forLabel.trim())
-            val taglines = content.tagline.map { it.trim() }.filter { it.isNotEmpty() }.take(3).ifEmpty { def.tagline }
-            if (taglines.joinToString("|") != def.tagline.joinToString("|")) {
-                put("tagline", buildJsonArray { taglines.forEach { add(JsonPrimitive(it)) } })
-            }
             if (content.step1Title.trim().ifEmpty { def.step1Title } != def.step1Title) put("step1_title", content.step1Title.trim())
+            if (content.step1Way1Title.trim().ifEmpty { def.step1Way1Title } != def.step1Way1Title) put("step1_way1_title", content.step1Way1Title.trim())
             if (content.step1Text.trim().ifEmpty { def.step1Text } != def.step1Text) put("step1_text", content.step1Text.trim())
+            if (content.step1Way2Title.trim().ifEmpty { def.step1Way2Title } != def.step1Way2Title) put("step1_way2_title", content.step1Way2Title.trim())
+            if (content.androidLabel.trim().ifEmpty { def.androidLabel } != def.androidLabel) put("android_label", content.androidLabel.trim())
+            if (content.androidStoreHint.trim().ifEmpty { def.androidStoreHint } != def.androidStoreHint) put("android_store_hint", content.androidStoreHint.trim())
+            if (content.androidAppName.trim().ifEmpty { def.androidAppName } != def.androidAppName) put("android_app_name", content.androidAppName.trim())
+            if (content.iosLabel.trim().ifEmpty { def.iosLabel } != def.iosLabel) put("ios_label", content.iosLabel.trim())
+            if (content.iosStoreHint.trim().ifEmpty { def.iosStoreHint } != def.iosStoreHint) put("ios_store_hint", content.iosStoreHint.trim())
+            if (content.iosAppName.trim().ifEmpty { def.iosAppName } != def.iosAppName) put("ios_app_name", content.iosAppName.trim())
             if (content.step2Title.trim().ifEmpty { def.step2Title } != def.step2Title) put("step2_title", content.step2Title.trim())
             if (content.step2Text.trim().ifEmpty { def.step2Text } != def.step2Text) put("step2_text", content.step2Text.trim())
+            if (content.step2Note.trim().ifEmpty { def.step2Note } != def.step2Note) put("step2_note", content.step2Note.trim())
             if (content.step3Title.trim().ifEmpty { def.step3Title } != def.step3Title) put("step3_title", content.step3Title.trim())
-            if (content.step3Text.trim().ifEmpty { def.step3Text } != def.step3Text) put("step3_text", content.step3Text.trim())
             if (content.phone.trim().ifEmpty { def.phone } != def.phone) put("phone", content.phone.trim())
-            if (content.foot1.trim().ifEmpty { def.foot1 } != def.foot1) put("foot1", content.foot1.trim())
-            if (content.foot2.trim().ifEmpty { def.foot2 } != def.foot2) put("foot2", content.foot2.trim())
+            if (content.step3Text.trim().ifEmpty { def.step3Text } != def.step3Text) put("step3_text", content.step3Text.trim())
+            if (content.step3Subtext.trim().ifEmpty { def.step3Subtext } != def.step3Subtext) put("step3_subtext", content.step3Subtext.trim())
             if (content.wish.trim().ifEmpty { def.wish } != def.wish) put("wish", content.wish.trim())
         }
     }
@@ -48,56 +60,70 @@ object NfcGuideHtmlBuilder {
     private const val CSS = """
 @page { size: 75mm 130mm; margin: 0; }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: #fff; font-family: "Segoe UI", Arial, sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { margin: 0; padding: 0; background: #fff; font-family: "Segoe UI", Arial, sans-serif; color: #1a1a1a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page { width: 75mm; height: 129mm; display: flex; align-items: center; justify-content: center; overflow: hidden; break-after: page; }
 .page:last-child { break-after: auto; }
-.slip { flex: 0 0 auto; zoom: 0.46; width: 540px; background: #fff; border: 3px solid #1a1a1a; border-radius: 22px; padding: 14px 18px 12px; position: relative; display: flex; flex-direction: column; gap: 8px; overflow: hidden; break-inside: avoid; }
-.head { display: flex; align-items: center; gap: 12px; }
-.head svg { width: 92px; flex: 0 0 auto; }
-.title { flex: 1; min-width: 0; line-height: 1; }
-.title b { display: block; font-family: "Arial Black", "Segoe UI", sans-serif; font-weight: 900; font-size: 50px; letter-spacing: -1px; }
-.title span { display: block; margin-top: 4px; font-weight: 900; font-size: 25px; }
-.customer { text-align: center; font-size: 22px; font-weight: 800; border: 2.5px solid #1a1a1a; border-radius: 14px; padding: 6px 10px; background: #f3faf3; overflow-wrap: anywhere; }
-.customer small { font-weight: 800; font-size: 16px; color: #444; margin-right: 6px; }
-.tagline { display: flex; align-items: center; gap: 8px; font-style: italic; font-weight: 700; font-size: 17px; color: #111; }
-.tagline::before, .tagline::after { content: ""; flex: 1; height: 3px; background: #1a1a1a; }
-.tagline i { color: #7fb98a; font-style: normal; }
-.step { position: relative; border: 3px solid #1a1a1a; border-radius: 16px; padding: 46px 14px 12px; }
-.badge { position: absolute; left: -10px; top: -8px; display: flex; align-items: center; }
-.badge .n { width: 54px; height: 54px; border-radius: 50%; background: #111; color: #fff; font-family: "Arial Black", sans-serif; font-size: 36px; display: grid; place-items: center; z-index: 1; }
-.badge .t { margin-left: -14px; padding: 8px 18px 8px 24px; background: #1d1d1d; color: #fff; font-weight: 900; font-size: 22px; border-radius: 0 24px 24px 0; white-space: nowrap; }
-.step p { margin: 0; font-size: 18px; line-height: 1.32; font-weight: 800; }
-.row1 { display: flex; align-items: center; gap: 12px; }
-.row1 .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.row1 p { font-size: 20px; }
-.phone-ico svg { width: 58px; display: block; }
-.qr { border: 3px solid #7fb98a; border-radius: 8px; padding: 3px; background: #fff; line-height: 0; }
-.qr svg { width: 100%; height: auto; }
-.row1 .qr { width: 270px; flex: 0 0 auto; }
-.code-box { border: 3px solid #1a1a1a; border-radius: 12px; background: #fff7c2; font-family: "Consolas", "Courier New", monospace; font-weight: 900; line-height: 1; margin-top: 10px; text-align: center; font-size: 42px; letter-spacing: 5px; padding: 12px 4px; }
-.s3row { display: flex; align-items: center; gap: 10px; }
-.s3row p { flex: 1; }
-.callbox { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.callbox .ico { width: 44px; height: 44px; }
-.callbox .phone { background: #111; color: #fff; border-radius: 22px; padding: 6px 14px; font-weight: 800; font-size: 20px; white-space: nowrap; }
-.foot { margin-top: 10px; border-top: 3px solid #1a1a1a; display: grid; grid-template-columns: 1fr 1fr 1.2fr; padding-top: 8px; font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; align-items: center; }
-.foot > div { padding: 0 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.foot > div + div { border-left: 3px solid #1a1a1a; }
-.foot svg { width: 34px; height: 40px; }
-.wish { font-weight: 700; font-style: italic; font-size: 15px; line-height: 1.15; transform: rotate(-5deg); }
+.slip { flex: 0 0 auto; zoom: 0.47; width: 590px; background: #fff; padding: 14px 26px 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; break-inside: avoid; }
+.head { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 0 4px; }
+.head svg { width: 98px; height: auto; flex: 0 0 auto; }
+.title { max-width: 345px; line-height: 0.96; }
+.title b { display: block; font-family: "Arial Black", "Segoe UI", Arial, sans-serif; font-weight: 900; font-size: 46px; letter-spacing: -0.6px; text-transform: uppercase; color: #111; }
+.title span { display: block; margin-top: 5px; font-family: "Arial Black", "Segoe UI", Arial, sans-serif; font-weight: 900; font-size: 24px; letter-spacing: 0.2px; text-transform: uppercase; color: #111; }
+.customer { text-align: center; font-size: 20px; border: 2px solid #2c2c2c; border-radius: 14px; padding: 9px 14px; background: #f2f2f2; color: #111; overflow-wrap: anywhere; }
+.customer small { font-weight: 500; font-size: 20px; color: #222; margin-right: 6px; }
+.customer strong { font-weight: 900; text-transform: uppercase; color: #111; }
+.step { position: relative; border: 2.5px solid #2c2c2c; border-radius: 18px; margin-top: 16px; background: #fff; }
+.step1 { padding: 34px 14px 14px; }
+.step2 { padding: 32px 18px 14px; }
+.badge { position: absolute; left: -6px; top: -24px; display: flex; align-items: center; }
+.badge .n { width: 52px; height: 52px; border-radius: 50%; background: #2c2c2c; color: #fff; border: 3px solid #fff; font-family: "Arial Black", "Segoe UI", sans-serif; font-weight: 900; font-size: 30px; display: grid; place-items: center; z-index: 1; }
+.badge .t { margin-left: -14px; padding: 8px 22px 8px 24px; background: #2c2c2c; color: #fff; font-weight: 800; font-size: 20px; letter-spacing: 0.2px; border-radius: 0 999px 999px 0; white-space: nowrap; text-transform: uppercase; }
+.step1-grid { display: grid; grid-template-columns: 46% 54%; align-items: start; }
+.way1 { padding-right: 12px; display: flex; flex-direction: column; align-items: center; }
+.way2 { border-left: 2px dotted #777; padding-left: 14px; }
+.way-title { margin: 0 0 12px; font-size: 15.5px; font-weight: 900; text-transform: uppercase; text-align: center; color: #111; letter-spacing: -0.2px; }
+.qr-row { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+.scan-ico svg { width: 42px; height: auto; display: block; }
+.qr { width: 154px; height: 154px; border: 2px solid #2c2c2c; border-radius: 12px; padding: 6px; background: #fff; line-height: 0; flex: 0 0 auto; }
+.qr svg, .qr img { width: 100%; height: 100%; display: block; }
+.qr-caption { margin: 12px auto 0; max-width: 174px; text-align: center; font-size: 14.5px; line-height: 1.3; font-weight: 500; color: #1a1a1a; }
+.qr-caption b { font-weight: 900; }
+.platform { font-size: 14.5px; line-height: 1.25; color: #1a1a1a; margin: 0 0 6px; }
+.platform + .store-card { margin-bottom: 11px; }
+.store-group:last-child .store-card { margin-bottom: 0; }
+.store-card { border: 1.8px solid #333; border-radius: 11px; padding: 7px 10px; background: #fff; display: flex; align-items: center; gap: 9px; }
+.store-card svg { width: 34px; height: 34px; flex: 0 0 auto; }
+.store-text { min-width: 0; line-height: 1.22; }
+.store-hint { display: block; font-size: 13.5px; font-weight: 500; color: #222; }
+.store-name { display: block; font-size: 15.5px; font-weight: 900; color: #111; white-space: nowrap; }
+.step2-lead { margin: 0 0 10px; font-size: 18px; font-weight: 800; color: #111; }
+.code-box { border: 2.5px solid #2c2c2c; border-radius: 12px; background: #fcf0bd; font-family: "Consolas", "Courier New", monospace; font-weight: 900; font-size: 46px; letter-spacing: 8px; line-height: 1.05; text-align: center; color: #111; padding: 12px 6px 12px 14px; }
+.code-note { margin: 9px 0 0; text-align: center; font-size: 15.5px; font-weight: 500; color: #222; }
+.support-box { background: #141414; color: #fff; border-radius: 18px; padding: 14px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 2px; }
+.support-title { display: flex; align-items: center; justify-content: center; gap: 8px; color: #f6d167; font-size: 17px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.2px; }
+.support-title svg { width: 22px; height: 22px; flex: 0 0 auto; }
+.support-phone-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 1px 0; }
+.support-phone-row svg { width: 42px; height: 42px; flex: 0 0 auto; }
+.support-phone { font-size: 46px; font-weight: 900; line-height: 1; letter-spacing: 1px; color: #fff; white-space: nowrap; }
+.support-desc { font-size: 15.5px; font-weight: 500; color: #e6e6e6; line-height: 1.25; }
+.support-sub { font-size: 17.5px; font-weight: 800; color: #fff; line-height: 1.25; }
+.wish-bar { display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center; font-style: italic; font-size: 15.5px; font-weight: 500; color: #111; line-height: 1.2; padding: 0 4px; }
+.wish-bar svg { width: 18px; height: 18px; flex: 0 0 auto; }
 """
 
-    private const val TRACTOR = """<svg viewBox="0 0 120 100"><path d="M30 8h42l8 28h14l6 26H20z" fill="#111"/><path d="M38 16h12v20H36zM56 16h14l5 20H56z" fill="#fff"/><circle cx="30" cy="70" r="26" fill="#111"/><circle cx="30" cy="70" r="9" fill="#fff"/><circle cx="30" cy="70" r="4" fill="#111"/><circle cx="96" cy="78" r="17" fill="#111"/><circle cx="96" cy="78" r="6" fill="#fff"/><circle cx="96" cy="78" r="3" fill="#111"/><rect x="46" y="60" width="44" height="10" fill="#111"/></svg>"""
-    private const val PHONE = """<svg viewBox="0 0 90 150"><rect x="6" y="4" width="78" height="142" rx="14" fill="#fff" stroke="#111" stroke-width="5"/><rect x="30" y="12" width="30" height="5" rx="2.5" fill="#111"/><path d="M22 40h14M22 40v14M68 40H54M68 40v14M22 112h14M22 112V98M68 112H54M68 112V98" fill="none" stroke="#7fb98a" stroke-width="5" stroke-linecap="round"/><rect x="34" y="58" width="22" height="22" fill="#111"/><rect x="38" y="62" width="14" height="14" fill="#fff"/><rect x="42" y="66" width="6" height="6" fill="#111"/></svg>"""
-    private const val CALL = """<svg class="ico" viewBox="0 0 48 48"><path d="M14 6l8 2 2 9-5 3a24 24 0 0 0 9 9l3-5 9 2 2 8c-1 4-4 6-8 6C21 40 8 27 8 14c0-4 2-7 6-8z" fill="#7fb98a"/></svg>"""
-    private const val SHIELD = """<svg viewBox="0 0 48 56"><path d="M24 3l19 7v16c0 13-8 22-19 27C13 48 5 39 5 26V10z" fill="#fff" stroke="#111" stroke-width="4"/><path d="M15 27l7 7 12-14" fill="none" stroke="#7fb98a" stroke-width="5"/></svg>"""
+    private const val TRACTOR = """<svg viewBox="0 0 120 100"><path d="M26 10h41l7 28h19c4 0 7 3 7 7v18H16V40l10-30z" fill="#2c2c2c"/><path d="M32 17h14v20H27zM52 17h12l5 20H52z" fill="#fff"/><circle cx="29" cy="70" r="24" fill="#2c2c2c"/><circle cx="29" cy="70" r="10" fill="#fff"/><circle cx="29" cy="70" r="5" fill="#2c2c2c"/><circle cx="91" cy="76" r="15" fill="#2c2c2c"/><circle cx="91" cy="76" r="6" fill="#fff"/><circle cx="91" cy="76" r="3" fill="#2c2c2c"/><rect x="46" y="61" width="36" height="8" fill="#2c2c2c"/></svg>"""
+    private const val PHONE_SCAN = """<svg viewBox="0 0 64 104"><rect x="4" y="4" width="56" height="96" rx="10" fill="#fff" stroke="#2c2c2c" stroke-width="4"/><rect x="22" y="10" width="20" height="4" rx="2" fill="#2c2c2c"/><path d="M16 40v-8h8M40 32h8v8M16 64v8h8M40 72h8v-8" fill="none" stroke="#2c2c2c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="23" y="43" width="18" height="18" rx="2" fill="none" stroke="#2c2c2c" stroke-width="2.6"/><rect x="29" y="49" width="6" height="6" fill="#2c2c2c"/></svg>"""
+    private const val PLAY_STORE = """<svg viewBox="0 0 48 48"><path d="M8 5.6c-.6.6-1 1.6-1 2.9v31c0 1.3.4 2.3 1 2.9l.2.2L25.6 25.2v-.4L8.2 5.4 8 5.6z" fill="#32bbff"/><path d="M31.4 31L25.6 25.2v-.4L31.4 19l.2.1 6.9 3.9c2 1.1 2 2.9 0 4l-6.9 3.9-.2.1z" fill="#ffbe00"/><path d="M31.6 30.9L25.6 25 8 42.6c.7.7 1.8.8 3.1.1l20.5-11.8z" fill="#ff3a44"/><path d="M31.6 19.1L11.1 7.3C9.8 6.6 8.7 6.7 8 7.4L25.6 25l6-5.9z" fill="#00e676"/></svg>"""
+    private const val APP_STORE = """<svg viewBox="0 0 48 48"><rect x="2" y="2" width="44" height="44" rx="11" fill="#1c8ef9"/><path d="M25.6 11.2L15.4 29M22.4 11.2L32.6 29M12.2 29h23.6M13.5 34.4l2.2-3.8M34.5 34.4l-2.2-3.8" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>"""
+    private const val GOLD_PHONE = """<svg viewBox="0 0 28 24"><path d="M4 11c0-4 4.5-6.5 10-6.5s10 2.5 10 6.5l-2.5 1.5c-.8 0-1.5-.6-1.8-1.4-.4-1-2.5-1.6-5.7-1.6s-5.3.6-5.7 1.6c-.3.8-1 1.4-1.8 1.4L4 11z" fill="#f6d167"/><path d="M9 12.5h10l3.5 5.5c.6 1 0 2.5-1.3 2.5H6.8c-1.3 0-1.9-1.5-1.3-2.5L9 12.5z" fill="#f6d167"/><circle cx="14" cy="16.5" r="2.2" fill="#141414"/></svg>"""
+    private const val GREEN_CALL = """<svg viewBox="0 0 48 48"><path d="M13 8l7 2.5 2 8-4.5 3a23 23 0 0 0 8.5 8.5l3-4.5 8 2 2.5 7c-.8 3.8-3.8 6-7.5 6C19.5 40.5 7.5 28.5 7.5 15.5c0-3.7 2.2-6.7 5.5-7.5z" fill="#74bc5a"/><path d="M28 11a9 9 0 0 1 9 9M28 16a4 4 0 0 1 4 4" fill="none" stroke="#74bc5a" stroke-width="3" stroke-linecap="round"/></svg>"""
+    private const val WHEAT = """<svg viewBox="0 0 24 24"><path d="M5 20L19 6" stroke="#8aa856" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="17.5" cy="7" rx="2.6" ry="1.4" transform="rotate(-45 17.5 7)" fill="#e7be4a"/><ellipse cx="12.5" cy="8.5" rx="2.7" ry="1.4" transform="rotate(-15 12.5 8.5)" fill="#e7be4a"/><ellipse cx="15.5" cy="11.5" rx="2.7" ry="1.4" transform="rotate(-75 15.5 11.5)" fill="#e7be4a"/><ellipse cx="9.5" cy="11.5" rx="2.7" ry="1.4" transform="rotate(-15 9.5 11.5)" fill="#e7be4a"/><ellipse cx="12.5" cy="14.5" rx="2.7" ry="1.4" transform="rotate(-75 12.5 14.5)" fill="#e7be4a"/></svg>"""
 
     fun buildHtml(cards: List<NfcGuideCardData>, content: NfcGuideContent): String {
         val c = content
-        val taglines = c.tagline.ifEmpty { NfcGuideContent.DEFAULT_TAGLINE }
         val pages = cards.joinToString("") { card ->
             val customerBlock = if (card.name.isNotBlank()) {
-                """<div class="customer"><small>${escapeHtml(c.forLabel)}</small><span>${escapeHtml(card.name)}</span></div>"""
+                """<div class="customer"><small>${escapeHtml(c.forLabel)}</small><strong>${escapeHtml(card.name)}</strong></div>"""
             } else ""
             val qr = QrCodeSvgGenerator.toSvg(card.link)
             """
@@ -105,31 +131,43 @@ html, body { margin: 0; background: #fff; font-family: "Segoe UI", Arial, sans-s
               <article class="slip">
                 <div class="head">$TRACTOR<div class="title"><b>${escapeHtml(c.title)}</b><span>${escapeHtml(c.subtitle)}</span></div></div>
                 $customerBlock
-                <div class="tagline">${taglines.joinToString("<i>●</i>") { "<span>${escapeHtml(it)}</span>" }}</div>
-                <section class="step">
+                <section class="step step1">
                   <div class="badge"><span class="n">1</span><span class="t">${escapeHtml(c.step1Title)}</span></div>
-                  <div class="row1">
-                    <div class="txt"><div class="phone-ico">$PHONE</div><p>${escapeHtml(c.step1Text)}</p></div>
-                    <div class="qr">$qr</div>
+                  <div class="step1-grid">
+                    <div class="way1">
+                      <h3 class="way-title">${escapeHtml(c.step1Way1Title)}</h3>
+                      <div class="qr-row">
+                        <div class="scan-ico">$PHONE_SCAN</div>
+                        <div class="qr">$qr</div>
+                      </div>
+                      <p class="qr-caption">${formatQrCaption(c.step1Text)}</p>
+                    </div>
+                    <div class="way2">
+                      <h3 class="way-title">${escapeHtml(c.step1Way2Title)}</h3>
+                      <div class="store-group">
+                        <p class="platform">&bull; ${formatPlatformLabel(c.androidLabel)}</p>
+                        <div class="store-card">$PLAY_STORE<div class="store-text"><span class="store-hint">${escapeHtml(c.androidStoreHint)}</span><span class="store-name">${escapeHtml(c.androidAppName)}</span></div></div>
+                      </div>
+                      <div class="store-group">
+                        <p class="platform">&bull; ${formatPlatformLabel(c.iosLabel)}</p>
+                        <div class="store-card">$APP_STORE<div class="store-text"><span class="store-hint">${escapeHtml(c.iosStoreHint)}</span><span class="store-name">${escapeHtml(c.iosAppName)}</span></div></div>
+                      </div>
+                    </div>
                   </div>
                 </section>
-                <section class="step">
+                <section class="step step2">
                   <div class="badge"><span class="n">2</span><span class="t">${escapeHtml(c.step2Title)}</span></div>
-                  <p>${escapeHtml(c.step2Text)}</p>
+                  <p class="step2-lead">${escapeHtml(c.step2Text)}</p>
                   <div class="code-box">${escapeHtml(card.code)}</div>
+                  <p class="code-note">${escapeHtml(c.step2Note)}</p>
                 </section>
-                <section class="step">
-                  <div class="badge"><span class="n">3</span><span class="t">${escapeHtml(c.step3Title)}</span></div>
-                  <div class="s3row">
-                    <p>${escapeHtml(c.step3Text)}</p>
-                    <div class="callbox">$CALL<div class="phone">${escapeHtml(c.phone)}</div></div>
-                  </div>
+                <section class="support-box">
+                  <div class="support-title">$GOLD_PHONE<span>${escapeHtml(c.step3Title)}</span></div>
+                  <div class="support-phone-row">$GREEN_CALL<span class="support-phone">${escapeHtml(c.phone)}</span></div>
+                  <div class="support-desc">${escapeHtml(c.step3Text)}</div>
+                  <div class="support-sub">${escapeHtml(c.step3Subtext)}</div>
                 </section>
-                <div class="foot">
-                  <div>$SHIELD<span>${escapeHtml(c.foot1)}</span></div>
-                  <div>$SHIELD<span>${escapeHtml(c.foot2)}</span></div>
-                  <div class="wish">${escapeHtml(c.wish)}</div>
-                </div>
+                <div class="wish-bar"><span>${escapeHtml(c.wish)}</span>$WHEAT</div>
               </article>
             </div>
             """.trimIndent()

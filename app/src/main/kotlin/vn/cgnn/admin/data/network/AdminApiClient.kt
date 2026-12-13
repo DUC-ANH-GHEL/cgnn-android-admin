@@ -461,26 +461,27 @@ class AdminApiClient(
         fun str(key: String, fallback: String): String =
             obj[key]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
 
-        val taglines = (obj["tagline"] as? JsonArray)
-            ?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf { s -> s.isNotEmpty() } }
-            ?.take(3)
-            ?.takeIf { it.isNotEmpty() }
-            ?: NfcGuideContent.DEFAULT_TAGLINE
-
         return NfcGuideContent(
             title = str("title", NfcGuideContent.DEFAULT_TITLE),
             subtitle = str("subtitle", NfcGuideContent.DEFAULT_SUBTITLE),
             forLabel = str("for_label", NfcGuideContent.DEFAULT_FOR_LABEL),
-            tagline = taglines,
             step1Title = str("step1_title", NfcGuideContent.DEFAULT_STEP1_TITLE),
+            step1Way1Title = str("step1_way1_title", NfcGuideContent.DEFAULT_STEP1_WAY1_TITLE),
             step1Text = str("step1_text", NfcGuideContent.DEFAULT_STEP1_TEXT),
+            step1Way2Title = str("step1_way2_title", NfcGuideContent.DEFAULT_STEP1_WAY2_TITLE),
+            androidLabel = str("android_label", NfcGuideContent.DEFAULT_ANDROID_LABEL),
+            androidStoreHint = str("android_store_hint", NfcGuideContent.DEFAULT_ANDROID_STORE_HINT),
+            androidAppName = str("android_app_name", NfcGuideContent.DEFAULT_ANDROID_APP_NAME),
+            iosLabel = str("ios_label", NfcGuideContent.DEFAULT_IOS_LABEL),
+            iosStoreHint = str("ios_store_hint", NfcGuideContent.DEFAULT_IOS_STORE_HINT),
+            iosAppName = str("ios_app_name", NfcGuideContent.DEFAULT_IOS_APP_NAME),
             step2Title = str("step2_title", NfcGuideContent.DEFAULT_STEP2_TITLE),
             step2Text = str("step2_text", NfcGuideContent.DEFAULT_STEP2_TEXT),
+            step2Note = str("step2_note", NfcGuideContent.DEFAULT_STEP2_NOTE),
             step3Title = str("step3_title", NfcGuideContent.DEFAULT_STEP3_TITLE),
-            step3Text = str("step3_text", NfcGuideContent.DEFAULT_STEP3_TEXT),
             phone = str("phone", NfcGuideContent.DEFAULT_PHONE),
-            foot1 = str("foot1", NfcGuideContent.DEFAULT_FOOT1),
-            foot2 = str("foot2", NfcGuideContent.DEFAULT_FOOT2),
+            step3Text = str("step3_text", NfcGuideContent.DEFAULT_STEP3_TEXT),
+            step3Subtext = str("step3_subtext", NfcGuideContent.DEFAULT_STEP3_SUBTEXT),
             wish = str("wish", NfcGuideContent.DEFAULT_WISH),
         )
     }

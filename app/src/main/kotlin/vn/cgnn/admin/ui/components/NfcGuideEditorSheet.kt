@@ -50,25 +50,16 @@ fun NfcGuideEditorSheet(
     var showPreview by remember { mutableStateOf(false) }
 
     var content by remember { mutableStateOf(NfcGuideContent.DEFAULT) }
-    var taglineText by remember { mutableStateOf(NfcGuideContent.DEFAULT_TAGLINE.joinToString(" | ")) }
 
     LaunchedEffect(Unit) {
         loading = true
         try {
-            val loaded = api.getNfcGuideContent()
-            content = loaded
-            taglineText = loaded.tagline.joinToString(" | ")
+            content = api.getNfcGuideContent()
         } catch (_: Exception) {
             onToast("Không tải được nội dung đã lưu. Đang hiện chữ mặc định.", true)
         } finally {
             loading = false
         }
-    }
-
-    val currentContent = remember(content, taglineText) {
-        content.copy(
-            tagline = taglineText.split("|").map { it.trim() }.filter { it.isNotEmpty() }.take(3),
-        )
     }
 
     AdminSheetContainer(
@@ -99,30 +90,37 @@ fun NfcGuideEditorSheet(
                 GuideField("Tiêu đề lớn", content.title) { content = content.copy(title = it.take(40)) }
                 GuideField("Dòng dưới tiêu đề", content.subtitle) { content = content.copy(subtitle = it.take(60)) }
                 GuideField("Chữ trước tên khách", content.forLabel) { content = content.copy(forLabel = it.take(30)) }
-                GuideField("Ba ý ngắn (cách nhau bằng dấu |)", taglineText) { taglineText = it.take(100) }
             }
 
-            GuideGroup("Bước 1") {
+            GuideGroup("Bước 1 (Tải ứng dụng)") {
                 GuideField("Tên bước", content.step1Title) { content = content.copy(step1Title = it.take(60)) }
-                GuideField("Câu hướng dẫn", content.step1Text, singleLine = false) { content = content.copy(step1Text = it.take(220)) }
+                GuideField("Tiêu đề Cách 1", content.step1Way1Title) { content = content.copy(step1Way1Title = it.take(40)) }
+                GuideField("Chú thích dưới mã QR", content.step1Text, singleLine = false) { content = content.copy(step1Text = it.take(220)) }
+                GuideField("Tiêu đề Cách 2", content.step1Way2Title) { content = content.copy(step1Way2Title = it.take(40)) }
+                GuideField("Dòng Android", content.androidLabel) { content = content.copy(androidLabel = it.take(50)) }
+                GuideField("Gợi ý CH Play", content.androidStoreHint) { content = content.copy(androidStoreHint = it.take(40)) }
+                GuideField("Tên app trên CH Play", content.androidAppName) { content = content.copy(androidAppName = it.take(40)) }
+                GuideField("Dòng iPhone", content.iosLabel) { content = content.copy(iosLabel = it.take(50)) }
+                GuideField("Gợi ý App Store", content.iosStoreHint) { content = content.copy(iosStoreHint = it.take(40)) }
+                GuideField("Tên app trên App Store", content.iosAppName) { content = content.copy(iosAppName = it.take(40)) }
                 Text("Mã QR tự tạo từ link của từng thẻ, không sửa được.", fontSize = 13.sp, color = NfcColors.TextMuted)
             }
 
-            GuideGroup("Bước 2") {
+            GuideGroup("Bước 2 (Nhập mã)") {
                 GuideField("Tên bước", content.step2Title) { content = content.copy(step2Title = it.take(60)) }
                 GuideField("Câu hướng dẫn", content.step2Text, singleLine = false) { content = content.copy(step2Text = it.take(220)) }
+                GuideField("Ghi chú dưới mã", content.step2Note) { content = content.copy(step2Note = it.take(80)) }
                 Text("Mã kích hoạt và tên khách tự điền theo từng thẻ, không sửa được.", fontSize = 13.sp, color = NfcColors.TextMuted)
             }
 
-            GuideGroup("Bước 3") {
-                GuideField("Tên bước", content.step3Title) { content = content.copy(step3Title = it.take(60)) }
-                GuideField("Câu hướng dẫn", content.step3Text, singleLine = false) { content = content.copy(step3Text = it.take(220)) }
+            GuideGroup("Khung hỗ trợ") {
+                GuideField("Dòng tiêu đề vàng", content.step3Title) { content = content.copy(step3Title = it.take(60)) }
                 GuideField("Số điện thoại shop", content.phone) { content = content.copy(phone = it.take(20)) }
+                GuideField("Dòng mô tả Zalo", content.step3Text, singleLine = false) { content = content.copy(step3Text = it.take(220)) }
+                GuideField("Dòng nhắn nhủ", content.step3Subtext) { content = content.copy(step3Subtext = it.take(120)) }
             }
 
             GuideGroup("Cuối tờ") {
-                GuideField("Ý thứ nhất", content.foot1) { content = content.copy(foot1 = it.take(80)) }
-                GuideField("Ý thứ hai", content.foot2) { content = content.copy(foot2 = it.take(80)) }
                 GuideField("Lời chúc", content.wish, singleLine = false) { content = content.copy(wish = it.take(160)) }
             }
 
@@ -135,14 +133,14 @@ fun NfcGuideEditorSheet(
             }
 
             if (showPreview) {
-                val sampleHtml = remember(currentContent) {
+                val sampleHtml = remember(content) {
                     val sample = NfcGuideCardData(
                         tagId = 0L,
-                        name = "Nguyễn Văn Ba",
-                        code = "7966PLFU",
+                        name = "TRẦN PHƯƠNG",
+                        code = "6646UQPC",
                         link = "https://cgnn.vn/t/mauXemTruoc1234567890",
                     )
-                    NfcGuideHtmlBuilder.buildHtml(listOf(sample), currentContent)
+                    NfcGuideHtmlBuilder.buildHtml(listOf(sample), content)
                 }
                 Spacer(Modifier.height(10.dp))
                 Box(
@@ -173,10 +171,7 @@ fun NfcGuideEditorSheet(
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LineActionButton(
-                    onClick = {
-                        content = NfcGuideContent.DEFAULT
-                        taglineText = NfcGuideContent.DEFAULT_TAGLINE.joinToString(" | ")
-                    },
+                    onClick = { content = NfcGuideContent.DEFAULT },
                     enabled = !saving,
                     modifier = Modifier.weight(1f),
                 ) {
@@ -187,7 +182,7 @@ fun NfcGuideEditorSheet(
                         scope.launch {
                             saving = true
                             try {
-                                val diff = NfcGuideHtmlBuilder.diffContent(currentContent)
+                                val diff = NfcGuideHtmlBuilder.diffContent(content)
                                 api.updateNfcGuideContent(diff)
                                 onToast("Đã lưu nội dung tờ hướng dẫn.", false)
                                 onDismiss()
