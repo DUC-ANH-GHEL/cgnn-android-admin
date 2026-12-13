@@ -63,7 +63,7 @@ object NfcGuideHtmlBuilder {
 html, body { margin: 0; padding: 0; background: #fff; font-family: "Segoe UI", Arial, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page { width: 75mm; height: 129mm; display: flex; align-items: center; justify-content: center; overflow: hidden; break-after: page; }
 .page:last-child { break-after: auto; }
-.slip { flex: 0 0 auto; zoom: 0.47; width: 590px; background: #fff; padding: 14px 26px 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; break-inside: avoid; }
+.slip { flex: 0 0 auto; zoom: 0.47; width: 590px; background: #fff; padding: 12px 24px 10px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; break-inside: avoid; }
 .head { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 0 4px; }
 .head svg { width: 98px; height: auto; flex: 0 0 auto; }
 .title { max-width: 345px; line-height: 0.96; }
@@ -72,28 +72,28 @@ html, body { margin: 0; padding: 0; background: #fff; font-family: "Segoe UI", A
 .customer { text-align: center; font-size: 20px; border: 2.5px solid #000; border-radius: 14px; padding: 9px 14px; background: #f2f2f2; color: #000; overflow-wrap: anywhere; }
 .customer small { font-weight: 800; font-size: 20px; color: #000; margin-right: 6px; }
 .customer strong { font-weight: 900; text-transform: uppercase; color: #000; }
-.step { position: relative; border: 3px solid #000; border-radius: 18px; margin-top: 16px; background: #fff; }
-.step1 { padding: 34px 14px 14px; }
+.step { position: relative; border: 3px solid #000; border-radius: 18px; margin-top: 14px; background: #fff; }
+.step1 { padding: 32px 12px 12px; }
 .step2 { padding: 32px 18px 14px; }
 .badge { position: absolute; left: -6px; top: -24px; display: flex; align-items: center; }
 .badge .n { width: 52px; height: 52px; border-radius: 50%; background: #000; color: #fff; border: 3px solid #fff; font-family: "Arial Black", "Segoe UI", sans-serif; font-weight: 900; font-size: 30px; display: grid; place-items: center; z-index: 1; }
 .badge .t { margin-left: -14px; padding: 8px 22px 8px 24px; background: #000; color: #fff; font-weight: 900; font-size: 20px; letter-spacing: 0.2px; border-radius: 0 999px 999px 0; white-space: nowrap; text-transform: uppercase; }
-.step1-grid { display: grid; grid-template-columns: 46% 54%; align-items: start; }
-.way1 { padding-right: 12px; display: flex; flex-direction: column; align-items: center; }
-.way2 { border-left: 2.5px dotted #000; padding-left: 14px; }
-.way-title { margin: 0 0 12px; font-size: 15.5px; font-weight: 900; text-transform: uppercase; text-align: center; color: #000; letter-spacing: -0.2px; }
-.qr-row { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
-.scan-ico svg { width: 42px; height: auto; display: block; }
-.qr { width: 154px; height: 154px; border: 2.5px solid #000; border-radius: 12px; padding: 6px; background: #fff; line-height: 0; flex: 0 0 auto; }
+.step1-grid { display: grid; grid-template-columns: 49% 51%; align-items: stretch; }
+.way1 { padding-right: 10px; display: flex; flex-direction: column; align-items: center; }
+.way2 { border-left: 2.5px dotted #000; padding-left: 12px; display: flex; flex-direction: column; justify-content: center; }
+.way-title { margin: 0 0 10px; font-size: 15.5px; font-weight: 900; text-transform: uppercase; text-align: center; color: #000; letter-spacing: -0.2px; }
+.qr-row { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.scan-ico svg { width: 34px; height: auto; display: block; }
+.qr { width: 188px; height: 188px; border: 2.5px solid #000; border-radius: 12px; padding: 5px; background: #fff; line-height: 0; flex: 0 0 auto; }
 .qr svg, .qr img { width: 100%; height: 100%; display: block; }
-.qr-caption { margin: 12px auto 0; max-width: 182px; text-align: center; font-size: 15px; line-height: 1.3; font-weight: 700; color: #000; }
+.qr-caption { margin: 8px auto 0; max-width: 182px; text-align: center; font-size: 15px; line-height: 1.3; font-weight: 700; color: #000; }
 .qr-caption b { font-weight: 900; }
 .platform { font-size: 14.5px; font-weight: 700; line-height: 1.25; color: #000; margin: 0 0 6px; }
 .platform b { font-weight: 900; }
 .platform + .store-card { margin-bottom: 11px; }
 .store-group:last-child .store-card { margin-bottom: 0; }
-.store-card { border: 2.2px solid #000; border-radius: 11px; padding: 7px 10px; background: #fff; display: flex; align-items: center; gap: 9px; }
-.store-card svg { width: 34px; height: 34px; flex: 0 0 auto; }
+.store-card { border: 2.2px solid #000; border-radius: 11px; padding: 7px 9px; background: #fff; display: flex; align-items: center; gap: 8px; }
+.store-card svg { width: 32px; height: 32px; flex: 0 0 auto; }
 .store-text { min-width: 0; line-height: 1.22; }
 .store-hint { display: block; font-size: 13.5px; font-weight: 700; color: #000; }
 .store-name { display: block; font-size: 15.5px; font-weight: 900; color: #000; white-space: nowrap; }
