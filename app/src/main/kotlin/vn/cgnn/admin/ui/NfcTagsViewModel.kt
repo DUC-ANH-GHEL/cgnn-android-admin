@@ -28,6 +28,7 @@ import vn.cgnn.admin.data.model.AppFeatures
 import vn.cgnn.admin.data.model.LoginDeviceInfo
 import vn.cgnn.admin.data.model.NfcGuideCardData
 import vn.cgnn.admin.data.model.NfcGuideContent
+import vn.cgnn.admin.data.network.AdminLoginResult
 import vn.cgnn.admin.data.network.AdminSessionExpiredException
 import vn.cgnn.admin.data.storage.NfcListPrefs
 import vn.cgnn.admin.ui.components.resolveStatusUpdatedDate
@@ -37,6 +38,19 @@ import vn.cgnn.admin.util.NfcGuideHtmlBuilder
 import java.time.LocalDate
 
 enum class AuthState { Checking, LoggedOut, Authenticated }
+
+enum class TwoFactorLoginStep { Verify, Setup, Recovery }
+
+data class TwoFactorLoginState(
+    val step: TwoFactorLoginStep,
+    val email: String,
+    val challengeToken: String = "",
+    val accountName: String = "",
+    val otpauthUri: String = "",
+    val manualKey: String = "",
+    val issuer: String = "",
+    val recoveryCodes: List<String> = emptyList(),
+)
 
 data class ToastEvent(
     val message: String,
@@ -62,6 +76,7 @@ data class NfcTagsUiState(
     val savedEmail: String = "",
     val loginLoading: Boolean = false,
     val loginError: String? = null,
+    val twoFactorState: TwoFactorLoginState? = null,
 
     val rows: List<AdminNfcTag> = emptyList(),
     val loading: Boolean = true,
@@ -173,18 +188,56 @@ class NfcTagsViewModel(application: Application) : AndroidViewModel(application)
 
     fun login(email: String, password: String) {
         viewModelScope.launch {
+            val trimmedEmail = email.trim()
             _state.update { it.copy(loginLoading = true, loginError = null) }
             try {
-                api.login(email, password)
-                _state.update {
-                    it.copy(
-                        authState = AuthState.Authenticated,
-                        loginLoading = false,
-                        loginError = null,
-                        savedEmail = email.trim(),
-                    )
+                when (val result = api.login(trimmedEmail, password)) {
+                    is AdminLoginResult.Authenticated -> {
+                        _state.update {
+                            it.copy(
+                                authState = AuthState.Authenticated,
+                                loginLoading = false,
+                                loginError = null,
+                                savedEmail = trimmedEmail,
+                                twoFactorState = null,
+                            )
+                        }
+                        onAuthenticated()
+                    }
+
+                    is AdminLoginResult.VerifyRequired -> {
+                        _state.update {
+                            it.copy(
+                                loginLoading = false,
+                                loginError = null,
+                                twoFactorState = TwoFactorLoginState(
+                                    step = TwoFactorLoginStep.Verify,
+                                    email = trimmedEmail,
+                                    challengeToken = result.challengeToken,
+                                    accountName = result.accountName,
+                                ),
+                            )
+                        }
+                    }
+
+                    is AdminLoginResult.SetupRequired -> {
+                        _state.update {
+                            it.copy(
+                                loginLoading = false,
+                                loginError = null,
+                                twoFactorState = TwoFactorLoginState(
+                                    step = TwoFactorLoginStep.Setup,
+                                    email = trimmedEmail,
+                                    challengeToken = result.challengeToken,
+                                    accountName = result.accountName,
+                                    otpauthUri = result.otpauthUri,
+                                    manualKey = result.manualKey,
+                                    issuer = result.issuer,
+                                ),
+                            )
+                        }
+                    }
                 }
-                onAuthenticated()
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
@@ -194,6 +247,108 @@ class NfcTagsViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
+    }
+
+    fun verify2fa(code: String) {
+        val twoFactor = _state.value.twoFactorState ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(loginLoading = true, loginError = null) }
+            try {
+                api.verify2faLogin(twoFactor.email, twoFactor.challengeToken, code)
+                _state.update {
+                    it.copy(
+                        authState = AuthState.Authenticated,
+                        loginLoading = false,
+                        loginError = null,
+                        savedEmail = twoFactor.email,
+                        twoFactorState = null,
+                    )
+                }
+                onAuthenticated()
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        loginLoading = false,
+                        loginError = e.message ?: "Mã xác thực không đúng.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun confirm2faSetup(code: String, revokeOtherSessions: Boolean) {
+        val twoFactor = _state.value.twoFactorState ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(loginLoading = true, loginError = null) }
+            try {
+                val res = api.confirm2faSetupLogin(
+                    email = twoFactor.email,
+                    challengeToken = twoFactor.challengeToken,
+                    code = code,
+                    revokeOtherSessions = revokeOtherSessions,
+                )
+                if (res.recoveryCodes.isNotEmpty()) {
+                    _state.update {
+                        it.copy(
+                            loginLoading = false,
+                            loginError = null,
+                            savedEmail = twoFactor.email,
+                            twoFactorState = twoFactor.copy(
+                                step = TwoFactorLoginStep.Recovery,
+                                recoveryCodes = res.recoveryCodes,
+                            ),
+                        )
+                    }
+                } else {
+                    _state.update {
+                        it.copy(
+                            authState = AuthState.Authenticated,
+                            loginLoading = false,
+                            loginError = null,
+                            savedEmail = twoFactor.email,
+                            twoFactorState = null,
+                        )
+                    }
+                    onAuthenticated()
+                }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        loginLoading = false,
+                        loginError = e.message ?: "Không kích hoạt được xác thực 2 lớp.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun complete2faRecoveryCodes() {
+        val email = _state.value.twoFactorState?.email ?: _state.value.savedEmail
+        _state.update {
+            it.copy(
+                authState = AuthState.Authenticated,
+                loginLoading = false,
+                loginError = null,
+                savedEmail = email,
+                twoFactorState = null,
+            )
+        }
+        onAuthenticated()
+    }
+
+    fun cancel2fa() {
+        _state.update {
+            it.copy(
+                loginLoading = false,
+                loginError = null,
+                twoFactorState = null,
+            )
+        }
+    }
+
+    fun copyTextToClipboard(label: String, text: String, successMsg: String) {
+        AdminUtils.copyToClipboard(app, label, text)
+        _effects.tryEmit(UiEffect.Toast(successMsg))
     }
 
     fun logout() {

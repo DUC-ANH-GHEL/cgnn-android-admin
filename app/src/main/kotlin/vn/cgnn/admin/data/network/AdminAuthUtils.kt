@@ -3,6 +3,7 @@ package vn.cgnn.admin.data.network
 import android.util.Base64
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -45,6 +46,7 @@ object AdminAuthUtils {
         val role: String,
         val expSeconds: Long,
         val email: String,
+        val mfaVerified: Boolean = true,
     )
 
     fun decodePayload(token: String?): TokenPayload? {
@@ -60,6 +62,7 @@ object AdminAuthUtils {
                 email = obj["sub"]?.jsonPrimitive?.contentOrNull
                     ?: obj["email"]?.jsonPrimitive?.contentOrNull
                     ?: "",
+                mfaVerified = obj["mfa"]?.jsonPrimitive?.booleanOrNull ?: true,
             )
         }.getOrNull()
     }
@@ -67,6 +70,7 @@ object AdminAuthUtils {
     fun isUsableAdminToken(token: String?, nowMs: Long = System.currentTimeMillis()): Boolean {
         val payload = decodePayload(token) ?: return false
         if (payload.expSeconds <= 0L || nowMs >= payload.expSeconds * 1000L) return false
+        if (!payload.mfaVerified) return false
         return isMachineCareStaffRole(payload.role)
     }
 }

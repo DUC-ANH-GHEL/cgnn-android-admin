@@ -1,12 +1,16 @@
 package vn.cgnn.admin
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import vn.cgnn.admin.data.model.NfcGuideCardData
 import vn.cgnn.admin.data.model.NfcGuideContent
+import vn.cgnn.admin.data.network.AdminApiClient
 import vn.cgnn.admin.data.network.AdminAuthUtils
+import vn.cgnn.admin.data.network.AdminLoginResult
 import vn.cgnn.admin.nfc.NfcTagHardwareWriter
 import vn.cgnn.admin.util.NfcGuideHtmlBuilder
 import vn.cgnn.admin.util.QrCodeSvgGenerator
@@ -95,5 +99,24 @@ class NfcAdminUnitTest {
         val extMem = byteArrayOf(0x03, 0xFF.toByte(), 0x01, 0x04) + bigPayload + byteArrayOf(0xFE.toByte())
         val extractedBig = NfcTagHardwareWriter.extractNdefBytesFromType2Memory(extMem)
         assertTrue(extractedBig != null && extractedBig.contentEquals(bigPayload))
+    }
+
+    @Test
+    fun loginResultParser_handles2faVerifyAndSetupResponses() {
+        val verifyJson = Json.parseToJsonElement(
+            """{"requires_2fa":true,"two_factor_mode":"verify","challenge_token":"tok_v","account_name":"ad@cgnn.vn"}"""
+        ).jsonObject
+        val verifyRes = AdminApiClient.parseLoginResult(verifyJson, "ad@cgnn.vn")
+        assertTrue(verifyRes is AdminLoginResult.VerifyRequired)
+        assertEquals("tok_v", (verifyRes as AdminLoginResult.VerifyRequired).challengeToken)
+
+        val setupJson = Json.parseToJsonElement(
+            """{"requires_2fa":true,"two_factor_mode":"setup","challenge_token":"tok_s","account_name":"ad@cgnn.vn","otpauth_uri":"otpauth://totp/CGNN:ad","manual_key":"ABCD EFGH","issuer":"CGNN Admin"}"""
+        ).jsonObject
+        val setupRes = AdminApiClient.parseLoginResult(setupJson, "ad@cgnn.vn")
+        assertTrue(setupRes is AdminLoginResult.SetupRequired)
+        val s = setupRes as AdminLoginResult.SetupRequired
+        assertEquals("tok_s", s.challengeToken)
+        assertEquals("ABCD EFGH", s.manualKey)
     }
 }

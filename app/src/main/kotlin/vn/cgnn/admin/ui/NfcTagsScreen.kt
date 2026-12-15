@@ -186,7 +186,12 @@ fun CgnnAdminRoot(viewModel: NfcTagsViewModel) {
                 initialEmail = state.savedEmail,
                 loading = state.loginLoading,
                 error = state.loginError,
+                twoFactorState = state.twoFactorState,
                 onLogin = { email, password -> viewModel.login(email, password) },
+                onVerify2fa = { code -> viewModel.verify2fa(code) },
+                onConfirm2faSetup = { code, revokeOther -> viewModel.confirm2faSetup(code, revokeOther) },
+                onCompleteRecoveryCodes = { viewModel.complete2faRecoveryCodes() },
+                onCancel2fa = { viewModel.cancel2fa() },
             )
         }
 

@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -49,6 +50,23 @@ class ApiException(
 
 class AdminSessionExpiredException(message: String = "Phiên đăng nhập đã hết hạn. Bác vui lòng đăng nhập lại.") :
     Exception(message)
+
+sealed class AdminLoginResult {
+    data class Authenticated(val token: String) : AdminLoginResult()
+    data class VerifyRequired(val challengeToken: String, val accountName: String) : AdminLoginResult()
+    data class SetupRequired(
+        val challengeToken: String,
+        val accountName: String,
+        val otpauthUri: String,
+        val manualKey: String,
+        val issuer: String,
+    ) : AdminLoginResult()
+}
+
+data class Admin2faSetupConfirmResult(
+    val token: String,
+    val recoveryCodes: List<String>,
+)
 
 class AdminApiClient(
     private val prefs: AdminPreferences,
@@ -90,8 +108,9 @@ class AdminApiClient(
         }
         return runCatching {
             val root = json.parseToJsonElement(bodyText).jsonObject
-            val errorCode = root["error_code"]?.jsonPrimitive?.contentOrNull
             val detailElem = root["detail"]
+            val errorCode = root["error_code"]?.jsonPrimitive?.contentOrNull
+                ?: (detailElem as? JsonObject)?.get("error_code")?.jsonPrimitive?.contentOrNull
             val detail = when (detailElem) {
                 is JsonPrimitive -> detailElem.contentOrNull
                 is JsonObject -> detailElem["message"]?.jsonPrimitive?.contentOrNull
@@ -193,6 +212,11 @@ class AdminApiClient(
         }
         if (statusCode !in 200..299) {
             val (msg, errCode) = extractErrorDetail(String(bytes, Charsets.UTF_8), statusCode)
+            if (statusCode == 403 && errCode == "ADMIN_2FA_SETUP_REQUIRED" && attachAuth) {
+                prefs.clearAccessToken()
+                onSessionExpired?.invoke()
+                throw AdminSessionExpiredException(msg)
+            }
             throw ApiException(statusCode, msg, errCode)
         }
         return bytes
@@ -218,15 +242,64 @@ class AdminApiClient(
         return obj["data"] ?: root
     }
 
+    companion object {
+        fun parseLoginResult(root: JsonObject, fallbackEmail: String): AdminLoginResult {
+            val requires2fa = root["requires_2fa"]?.jsonPrimitive?.booleanOrNull == true
+            if (requires2fa) {
+                val mode = root["two_factor_mode"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                val challengeToken = root["challenge_token"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                if (challengeToken.isBlank()) {
+                    throw ApiException(401, "Không nhận được phiên xác thực 2 bước.")
+                }
+                val accountName = root["account_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                    .ifBlank { fallbackEmail.trim() }
+                if (mode == "setup") {
+                    return AdminLoginResult.SetupRequired(
+                        challengeToken = challengeToken,
+                        accountName = accountName,
+                        otpauthUri = root["otpauth_uri"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
+                        manualKey = root["manual_key"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
+                        issuer = root["issuer"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
+                    )
+                }
+                return AdminLoginResult.VerifyRequired(
+                    challengeToken = challengeToken,
+                    accountName = accountName,
+                )
+            }
+            val token = root["access_token"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            if (token.isBlank()) throw ApiException(401, "Không nhận được phiên đăng nhập.")
+            return AdminLoginResult.Authenticated(token)
+        }
+    }
+
     // ==================== AUTH ====================
 
-    suspend fun login(email: String, password: String): String {
+    suspend fun login(email: String, password: String): AdminLoginResult {
         val body = buildJsonObject {
             put("email", email.trim())
             put("password", password)
         }
-        val root = executeJson("POST", "/users/login", jsonBody = body, attachAuth = false)
-        val token = root.jsonObject["access_token"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+        val root = executeJson("POST", "/users/login", jsonBody = body, attachAuth = false).jsonObject
+        val parsed = parseLoginResult(root, email)
+        if (parsed is AdminLoginResult.Authenticated) {
+            if (!AdminAuthUtils.isUsableAdminToken(parsed.token)) {
+                throw ApiException(403, "Tài khoản này không có quyền quản trị Thẻ kích hoạt máy.")
+            }
+            prefs.saveAccessToken(parsed.token)
+            prefs.saveEmail(email.trim())
+            prefs.clearRefreshRetryKey()
+        }
+        return parsed
+    }
+
+    suspend fun verify2faLogin(email: String, challengeToken: String, code: String): String {
+        val body = buildJsonObject {
+            put("challenge_token", challengeToken)
+            put("code", code.trim())
+        }
+        val root = executeJson("POST", "/users/login/2fa/verify", jsonBody = body, attachAuth = false).jsonObject
+        val token = root["access_token"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         if (token.isBlank()) throw ApiException(401, "Không nhận được phiên đăng nhập.")
         if (!AdminAuthUtils.isUsableAdminToken(token)) {
             throw ApiException(403, "Tài khoản này không có quyền quản trị Thẻ kích hoạt máy.")
@@ -235,6 +308,33 @@ class AdminApiClient(
         prefs.saveEmail(email.trim())
         prefs.clearRefreshRetryKey()
         return token
+    }
+
+    suspend fun confirm2faSetupLogin(
+        email: String,
+        challengeToken: String,
+        code: String,
+        revokeOtherSessions: Boolean = true,
+    ): Admin2faSetupConfirmResult {
+        val body = buildJsonObject {
+            put("challenge_token", challengeToken)
+            put("code", code.trim())
+            put("revoke_other_sessions", revokeOtherSessions)
+        }
+        val root = executeJson("POST", "/users/login/2fa/confirm-setup", jsonBody = body, attachAuth = false).jsonObject
+        val token = root["access_token"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+        if (token.isBlank()) throw ApiException(401, "Không nhận được phiên đăng nhập.")
+        if (!AdminAuthUtils.isUsableAdminToken(token)) {
+            throw ApiException(403, "Tài khoản này không có quyền quản trị Thẻ kích hoạt máy.")
+        }
+        val recoveryCodes = root["recovery_codes"]?.jsonArray
+            ?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim() }
+            ?.filter { it.isNotBlank() }
+            ?: emptyList()
+        prefs.saveAccessToken(token)
+        prefs.saveEmail(email.trim())
+        prefs.clearRefreshRetryKey()
+        return Admin2faSetupConfirmResult(token = token, recoveryCodes = recoveryCodes)
     }
 
     suspend fun restoreSession(): Boolean {
